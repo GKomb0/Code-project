@@ -1,0 +1,72 @@
+// Pins
+// Assigns digital pin 9 to the transistor that controls power to the LED strip or light
+const int transistorPin = 9;  
+// Assigns digital pin 7 to read data from the Passive Infrared (PIR) motion sensor
+const int pirPin = 7; 
+// Assigns analog pin A0 to read voltage changes from the Light Dependent Resistor (ambient light sensor)
+const int ldrPin = A0;        
+
+// Brightness
+// Sets the target PWM value for the light intensity, where 0 is fully off and 255 is maximum brightness
+int targetBrightness = 255;
+
+// LED state tracking
+// Stores the previous light state (0 for off, 1 for on); initialized to -1 to force the initial debug print
+int lastLightState = -1;
+
+// The setup function runs exactly once when the Arduino is powered on or reset
+void setup() {
+  // Opens a serial data connection at 9600 baud (bits per second) to send debug text to your computer
+  Serial.begin(9600);
+  // Sets pin 9 as an output so the Arduino can send electrical signals out to turn the transistor on or off
+  pinMode(transistorPin, OUTPUT);
+  // Sets pin 7 as an input so the Arduino can listen for voltage signals sent by the motion sensor
+  pinMode(pirPin, INPUT);
+}
+
+// The loop function runs continuously in an infinite sequence as long as the Arduino has power
+void loop() {
+  // ===== SENSOR READ =====
+  // Reads the analog voltage on pin A0 and converts it to a digital number between 0 (pitch black) and 1023 (blinding light)
+  int ldrValue = analogRead(ldrPin);
+  // Reads the digital voltage on pin 7, returning HIGH (5V) if motion is detected, or LOW (0V) if quiet
+  int motion = digitalRead(pirPin);
+
+  // Creates a local variable to decide what the light should do; defaults to 0 (which means turn the light off)
+  int currentTargetState = 0;
+
+  // ===== AUTO MODE =====
+  // Checks if the room is dark (LDR reading drops under 400) AND someone is moving simultaneously
+  if (ldrValue < 400 && motion == HIGH) {
+    // Overrides the default state and sets the target to 1 (which means turn the light on)
+    currentTargetState = 1;
+  } else {
+    // If the room is bright OR no motion is seen, explicitly ensure the target state remains 0 (off)
+    currentTargetState = 0;
+  }
+
+  // ===== LIGHT CONTROL =====
+  // Evaluates the decision made in the auto mode block above
+  if (currentTargetState == 1) {
+    // Generates a Pulse Width Modulation (PWM) signal on pin 9 to power the light at the defined target brightness (255)
+    analogWrite(transistorPin, targetBrightness);
+  } else {
+    // Generates a constant 0V signal on pin 9, fully cutting power through the transistor to turn the light off
+    analogWrite(transistorPin, 0);
+  }
+
+  // Debug ON/OFF
+  // Compares the current calculated light state to the state saved during the previous run of the loop
+  if (currentTargetState != lastLightState) {
+    // Checks if the transition that just occurred was a turn-on event
+    if (currentTargetState == 1) {
+      // Sends the text "LED ON" followed by a newline character over the USB cable to the Serial Monitor
+      Serial.println("LED ON");
+    } else {
+      // Sends the text "LED OFF" followed by a newline character over the USB cable to the Serial Monitor
+      Serial.println("LED OFF");
+    }
+    // Updates the tracking history variable with the new state so it will not print again until the state flips
+    lastLightState = currentTargetState;
+  }
+}
